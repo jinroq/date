@@ -104,6 +104,25 @@ class TestDateArith < Test::Unit::TestCase
 		 [d.year, d.mon, d.mday, d.hour, d.min, d.sec])
   end
 
+  def test__plus_float_rounds_to_nanosecond
+    # Oracle (C ext): adding a Float number of days keeps nanosecond precision,
+    # so the whole seconds are exact and the fraction is an exact decimal, not a
+    # binary approximation (and no drift across the day).
+    base = DateTime.new(2001,2,3,0,0,0,0)
+    assert_equal([5, Rational(0, 1)], [(base + 5/86400.0).sec, (base + 5/86400.0).sec_fraction])
+    assert_equal(Rational(0, 1), (base + 0.1).sec_fraction)
+    d = base + 1.5
+    assert_equal([4, 12, 0, Rational(0, 1)], [d.day, d.hour, d.sec, d.sec_fraction])
+    # No second drifts when adding s/86400.0 for every second of the day.
+    (0..86399).step(911) do |s|
+      assert_equal((base + Rational(s, 86400)).sec, (base + s/86400.0).sec, "offset #{s}")
+    end
+    # Subtracting a Float rounds the same way.
+    assert_equal(Rational(0, 1), (base - (-0.1)).sec_fraction)
+    # A Rational offset stays exact: 1/3 of a second remains 1/3, not rounded.
+    assert_equal(Rational(1, 3), (base + Rational(1, 3) / 86400).sec_fraction)
+  end
+
   def test__plus__ex
     e = TypeError
     assert_raise(e) do
