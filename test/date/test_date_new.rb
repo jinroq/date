@@ -331,6 +331,40 @@ class TestDateNew < Test::Unit::TestCase
     assert_equal(0, d.offset)
   end
 
+  def test_civil__string_offset_range
+    day = ->(z) { DateTime.new(2001, 2, 3, 0, 0, 0, z).offset }
+    # Valid forms.
+    assert_equal(Rational(1439, 1440), day['+2359'])
+    assert_equal(Rational(1439, 1440), day['+23:59'])
+    assert_equal(Rational(86399, 86400), day['+23:59:59'])
+    # A bare hour is not multi-field, so +24 (exactly one day) is still valid.
+    assert_equal(Rational(1, 1), day['+24'])
+    # Compact multi-field forms (3+ digits) are range-checked like the C
+    # extension; an out-of-range field is ignored (offset 0).
+    assert_equal(0, day['+2400'])
+    assert_equal(0, day['+2430'])
+    assert_equal(0, day['+2360'])
+    assert_equal(0, day['+0060'])
+    assert_equal(0, day['+9900'])
+    assert_equal(0, day['+960'])
+    assert_equal(0, day['+240000'])
+    assert_equal(0, day['+00:60'])
+    assert_equal(0, day['+24:00'])
+    assert_equal(0, day['utc+2400'])
+    # A bare hour beyond one day exceeds the +/- one day limit and is ignored.
+    assert_equal(0, day['+25'])
+    assert_equal(0, day['+99'])
+    assert_equal(0, day['-99'])
+  end
+
+  def test_new_offset_string_range
+    base = DateTime.new(2001, 2, 3, 12, 0, 0, 0)
+    assert_equal(Rational(1439, 1440), base.new_offset('+23:59').offset)
+    assert_equal(0, base.new_offset('+2400').offset)
+    assert_equal(0, base.new_offset('+9900').offset)
+    assert_equal(0, base.new_offset('+99').offset)
+  end
+
   def test_civil__reform
     d = Date.jd(Date::ENGLAND, Date::ENGLAND)
     dt = DateTime.jd(Date::ENGLAND, 0,0,0,0, Date::ENGLAND)
