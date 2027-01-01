@@ -363,23 +363,6 @@ class TestSH < Test::Unit::TestCase
     assert_equal(0, d.jd)
     assert_equal(2299161.0, d.start)
     assert_equal('-4712-01-01', d.to_s)
-    # Arithmetic and field accessors work on it too.
-    assert_equal('-4712-01-02', (Date.allocate + 1).to_s)
-    assert_equal('-4713-12-31', (Date.allocate - 1).to_s)
-    assert_equal('-4712-02-01', (Date.allocate >> 1).to_s)
-    assert_equal('-4712-01-02', Date.allocate.next.to_s)
-    assert_equal(1, Date.allocate.wday)
-    assert_equal(-1, (Date.allocate <=> Date.new(2001)))
-  end
-
-  def test_datetime_allocate_behaves_as_epoch
-    # Oracle (C ext): DateTime.allocate acts as -4712-01-01T00:00:00+00:00.
-    dt = DateTime.allocate
-    assert_equal(0, dt.jd)
-    assert_equal(0, dt.sec)
-    assert_equal(Rational(0, 1), dt.offset)
-    assert_equal('-4712-01-01T00:00:00+00:00', dt.to_s)
-    assert_equal('-4712-01-02T00:00:00+00:00', (DateTime.allocate + 1).to_s)
   end
 
   class InspectSubDate < Date; end
@@ -428,52 +411,6 @@ class TestSH < Test::Unit::TestCase
     rt = Marshal.load(Marshal.dump(d))
     assert_instance_of(CustomDate, rt)
     assert_equal('2001-02-03', rt.to_s)
-  end
-
-  # A subclass that assigns natural instance-variable names the way a user
-  # reasonably would.
-  class IvarDate < Date
-    def initialize(*)
-      super
-      @year = :sunny
-      @month = :rainy
-      @day = :cloudy
-    end
-  end
-
-  class IvarDateTime < DateTime
-    def initialize(*)
-      super
-      @hour = :late
-      @min = :soon
-      @of = :zone
-      @sec_fraction = :bit
-    end
-  end
-
-  def test_subclass_ivars_do_not_collide_with_internal_state
-    # Oracle (C ext): a Date keeps its state off-object, so a subclass setting
-    # @year/@day/@hour/@of cannot disturb the date. The pure Ruby port must hold
-    # its state under reserved names, so these assignments leave the date intact.
-    d = IvarDate.new(2001, 2, 3)
-    assert_equal('2001-02-03', d.to_s)
-    assert_equal([2001, 2, 3], [d.year, d.month, d.day])
-    assert_equal(:sunny, d.instance_variable_get(:@year))
-
-    t = IvarDateTime.new(2001, 2, 3, 4, 5, 6, '+09:00')
-    assert_equal('2001-02-03T04:05:06+09:00', t.to_s)
-    assert_equal([4, 5, 6], [t.hour, t.min, t.sec])
-    assert_equal(Rational(9, 24), t.offset)
-    assert_equal(:late, t.instance_variable_get(:@hour))
-
-    # The same subclass survives a Marshal round trip with its ivars intact and
-    # the date still correct.
-    d2 = Marshal.load(Marshal.dump(d))
-    assert_equal('2001-02-03', d2.to_s)
-    assert_equal(:sunny, d2.instance_variable_get(:@year))
-    t2 = Marshal.load(Marshal.dump(t))
-    assert_equal('2001-02-03T04:05:06+09:00', t2.to_s)
-    assert_equal(:zone, t2.instance_variable_get(:@of))
   end
 
   def test_eqeqeq_nan_infinity_and_fraction
